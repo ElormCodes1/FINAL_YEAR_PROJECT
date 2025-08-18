@@ -1,0 +1,306 @@
+{% extends "base.html" %}
+
+{% block title %}Discovered Device - {{ device.mac_address }}{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="{{ url_for('dashboard') }}">Dashboard</a></li>
+                <li class="breadcrumb-item"><a href="{{ url_for('discovered_devices') }}">Discovered Devices</a></li>
+                <li class="breadcrumb-item active">{{ device.mac_address }}</li>
+            </ol>
+        </nav>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-lg-4">
+        <!-- Device Info Card -->
+        <div class="card shadow mb-4">
+            <div class="card-header">
+                <h6 class="mb-0">
+                    <i class="bi bi-fingerprint"></i> Device Information
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="text-center mb-3">
+                    <div class="device-icon mb-2">
+                        {% if device.device_type and 'phone' in device.device_type.lower() %}
+                            <i class="bi bi-phone text-primary" style="font-size: 3rem;"></i>
+                        {% elif device.device_type and 'laptop' in device.device_type.lower() %}
+                            <i class="bi bi-laptop text-success" style="font-size: 3rem;"></i>
+                        {% elif device.device_type and 'router' in device.device_type.lower() %}
+                            <i class="bi bi-router text-warning" style="font-size: 3rem;"></i>
+                        {% else %}
+                            <i class="bi bi-device-hdd text-secondary" style="font-size: 3rem;"></i>
+                        {% endif %}
+                    </div>
+                    <h4>{{ device.mac_address }}</h4>
+                    <span class="badge bg-{{ 'success' if device.is_tracked else 'secondary' }} fs-6">
+                        {{ 'Tracked' if device.is_tracked else 'Discovered' }}
+                    </span>
+                </div>
+                
+                <table class="table table-sm">
+                    <tr>
+                        <td><strong>MAC Address:</strong></td>
+                        <td><code>{{ device.mac_address }}</code></td>
+                    </tr>
+                    <tr>
+                        <td><strong>IP Address:</strong></td>
+                        <td><code>{{ device.ip_address or 'N/A' }}</code></td>
+                    </tr>
+                    <tr>
+                        <td><strong>Hostname:</strong></td>
+                        <td>{{ device.hostname or 'N/A' }}</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Vendor:</strong></td>
+                        <td>{{ device.vendor or 'Unknown' }}</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Device Type:</strong></td>
+                        <td>
+                            <span class="badge bg-info">{{ device.device_type or 'Unknown' }}</span>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td><strong>Operating System:</strong></td>
+                        <td>{{ device.operating_system or 'N/A' }}</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Manufacturer:</strong></td>
+                        <td>{{ device.manufacturer or 'N/A' }}</td>
+                    </tr>
+                    <tr>
+                        <td><strong>First Seen:</strong></td>
+                        <td>{{ device.first_seen }}</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Last Seen:</strong></td>
+                        <td>{{ device.last_seen }}</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Times Seen:</strong></td>
+                        <td>
+                            <span class="badge bg-primary">{{ device.seen_count or 0 }}</span>
+                        </td>
+                    </tr>
+                </table>
+                
+                {% if not device.is_tracked %}
+                <div class="d-grid gap-2">
+                    <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#trackDeviceModal">
+                        <i class="bi bi-plus-circle"></i> Start Tracking This Device
+                    </button>
+                </div>
+                {% else %}
+                <div class="alert alert-info">
+                    <i class="bi bi-info-circle"></i> This device is already being tracked.
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        
+        <!-- Technical Details Card -->
+        {% if device.fingerprint_data or device.open_ports or device.services %}
+        <div class="card shadow mb-4">
+            <div class="card-header">
+                <h6 class="mb-0">
+                    <i class="bi bi-code-square"></i> Technical Details
+                </h6>
+            </div>
+            <div class="card-body">
+                {% if device.open_ports %}
+                <div class="mb-3">
+                    <strong>Open Ports:</strong>
+                    <div class="bg-light p-2 rounded">
+                        <code>{{ device.open_ports }}</code>
+                    </div>
+                </div>
+                {% endif %}
+                
+                {% if device.services %}
+                <div class="mb-3">
+                    <strong>Services:</strong>
+                    <div class="bg-light p-2 rounded">
+                        <code>{{ device.services }}</code>
+                    </div>
+                </div>
+                {% endif %}
+                
+                {% if device.http_info %}
+                <div class="mb-3">
+                    <strong>HTTP Information:</strong>
+                    <div class="bg-light p-2 rounded">
+                        <code>{{ device.http_info }}</code>
+                    </div>
+                </div>
+                {% endif %}
+                
+                {% if device.confidence_score %}
+                <div class="mb-3">
+                    <strong>Confidence Score:</strong>
+                    <div class="progress" style="height: 20px;">
+                        <div class="progress-bar 
+                            {% if device.confidence_score >= 80 %}bg-success
+                            {% elif device.confidence_score >= 60 %}bg-warning
+                            {% else %}bg-danger{% endif %}" 
+                            style="width: {{ device.confidence_score }}%">
+                            {{ device.confidence_score }}%
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+                
+                {% if device.risk_level %}
+                <div class="mb-3">
+                    <strong>Risk Level:</strong>
+                    <span class="badge bg-{{ 'danger' if device.risk_level == 'high' else 'warning' if device.risk_level == 'medium' else 'success' }}">
+                        {{ device.risk_level.title() }}
+                    </span>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+    
+    <div class="col-lg-8">
+        <!-- Device History Card -->
+        <div class="card shadow mb-4">
+            <div class="card-header">
+                <h6 class="mb-0">
+                    <i class="bi bi-clock-history"></i> Detection History (Last 30 Days)
+                </h6>
+            </div>
+            <div class="card-body">
+                {% if history %}
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Times Seen</th>
+                                <th>IP Addresses</th>
+                                <th>Activity Level</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for entry in history %}
+                            <tr>
+                                <td>{{ entry.date }}</td>
+                                <td>
+                                    <span class="badge bg-primary">{{ entry.count }}</span>
+                                </td>
+                                <td>
+                                    <small>{{ entry.ip_addresses or 'N/A' }}</small>
+                                </td>
+                                <td>
+                                    <span class="badge bg-{{ 'success' if entry.count > 5 else 'warning' if entry.count > 1 else 'secondary' }}">
+                                        {{ 'Active' if entry.count > 5 else 'Intermittent' if entry.count > 1 else 'Single' }}
+                                    </span>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center text-muted py-4">
+                    <i class="bi bi-clock-history fa-2x mb-3"></i>
+                    <p>No detection history available for this device.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        
+        <!-- Network Activity Card -->
+        <div class="card shadow">
+            <div class="card-header">
+                <h6 class="mb-0">
+                    <i class="bi bi-graph-up"></i> Network Activity
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="row text-center">
+                    <div class="col-4">
+                        <div class="border rounded p-3">
+                            <h4 class="text-primary">{{ device.seen_count or 0 }}</h4>
+                            <small class="text-muted">Total Detections</small>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="border rounded p-3">
+                            <h4 class="text-success">{{ history|length if history else 0 }}</h4>
+                            <small class="text-muted">Active Days</small>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="border rounded p-3">
+                            <h4 class="text-info">{{ device.confidence_score or 0 }}%</h4>
+                            <small class="text-muted">Confidence</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Track Device Modal -->
+{% if not device.is_tracked %}
+<div class="modal fade" id="trackDeviceModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Start Tracking Device</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form action="{{ url_for('track_discovered_device', mac_address=device.mac_address) }}" method="POST">
+                <div class="modal-body">
+                    <p>Add this discovered device to your tracking list?</p>
+                    <div class="mb-3">
+                        <label for="deviceName" class="form-label">Device Name</label>
+                        <input type="text" class="form-control" id="deviceName" name="name" 
+                               value="{{ device.device_type or 'Unknown' }} - {{ device.vendor or 'Unknown' }}" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="deviceDescription" class="form-label">Description</label>
+                        <textarea class="form-control" id="deviceDescription" name="description" rows="3"
+                                  placeholder="Optional description of this device">Auto-tracked from discovered devices</textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label for="deviceOwner" class="form-label">Owner</label>
+                        <input type="text" class="form-control" id="deviceOwner" name="owner" 
+                               placeholder="Who owns this device?">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-success">
+                        <i class="bi bi-plus-circle"></i> Start Tracking
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Auto-refresh device data every 30 seconds
+    setInterval(() => {
+        if (!document.hidden) {
+            location.reload();
+        }
+    }, 30000);
+});
+</script>
+{% endblock %} 

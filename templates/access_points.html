@@ -1,0 +1,205 @@
+{% extends "base.html" %}
+
+{% block title %}Access Points - Device Location Tracker{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1>
+                <i class="bi bi-wifi"></i> Access Points
+            </h1>
+            <a href="{{ url_for('add_access_point') }}" class="btn btn-success">
+                <i class="bi bi-plus-circle"></i> Add Access Point
+            </a>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-12">
+        <div class="card shadow">
+            <div class="card-body">
+                {% if access_points %}
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead class="table-dark">
+                                <tr>
+                                    <th>SSID</th>
+                                    <th>BSSID</th>
+                                    <th>Channel</th>
+                                    <th>Frequency</th>
+                                    <th>Tx Power</th>
+                                    <th>Location</th>
+                                    <th>Coordinates</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for ap in access_points %}
+                                <tr>
+                                    <td>
+                                        <strong>{{ ap.ssid }}</strong>
+                                    </td>
+                                    <td>
+                                        <code>{{ ap.bssid }}</code>
+                                    </td>
+                                    <td>
+                                        {% if ap.channel %}
+                                            <span class="badge bg-info">{{ ap.channel }}</span>
+                                        {% else %}
+                                            <span class="text-muted">-</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if ap.frequency %}
+                                            {{ ap.frequency }} MHz
+                                        {% else %}
+                                            <span class="text-muted">-</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-secondary">{{ ap.tx_power }} dBm</span>
+                                    </td>
+                                    <td>
+                                        {% if ap.location_description %}
+                                            {{ ap.location_description }}
+                                        {% else %}
+                                            <span class="text-muted">No description</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if ap.location_x is not none and ap.location_y is not none %}
+                                            <small>
+                                                X: {{ "%.1f"|format(ap.location_x) }}<br>
+                                                Y: {{ "%.1f"|format(ap.location_y) }}
+                                            </small>
+                                        {% else %}
+                                            <span class="text-muted">Not set</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <div class="btn-group btn-group-sm">
+                                            <button class="btn btn-outline-primary btn-sm" 
+                                                    title="View Details"
+                                                    onclick="showAccessPointDetails('{{ ap.bssid }}')">
+                                                <i class="bi bi-eye"></i>
+                                            </button>
+                                            <button class="btn btn-outline-secondary btn-sm" 
+                                                    title="Edit"
+                                                    onclick="editAccessPoint('{{ ap.bssid }}')">
+                                                <i class="bi bi-pencil"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <div class="text-center text-muted py-5">
+                        <i class="bi bi-wifi fa-3x mb-3"></i>
+                        <h4>No Access Points Configured</h4>
+                        <p>Add access points to track device locations more accurately.</p>
+                        <a href="{{ url_for('add_access_point') }}" class="btn btn-success">
+                            <i class="bi bi-plus-circle"></i> Add Your First Access Point
+                        </a>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Access Point Details Modal -->
+<div class="modal fade" id="apDetailsModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Access Point Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="apDetailsContent">
+                    Loading...
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function showAccessPointDetails(bssid) {
+    // In a real implementation, this would fetch detailed information about the AP
+    // including recent device connections, signal strength history, etc.
+    
+    const modal = new bootstrap.Modal(document.getElementById('apDetailsModal'));
+    const content = document.getElementById('apDetailsContent');
+    
+    content.innerHTML = `
+        <div class="row">
+            <div class="col-md-6">
+                <h6>Basic Information</h6>
+                <table class="table table-sm">
+                    <tr><td><strong>BSSID:</strong></td><td><code>${bssid}</code></td></tr>
+                    <tr><td><strong>Status:</strong></td><td><span class="badge bg-success">Active</span></td></tr>
+                </table>
+            </div>
+            <div class="col-md-6">
+                <h6>Recent Activity</h6>
+                <div class="text-muted">
+                    <p>Device connections and signal strength data would be displayed here.</p>
+                </div>
+            </div>
+        </div>
+        
+        <hr>
+        
+        <h6>Location on Map</h6>
+        <div class="bg-light p-3 rounded">
+            <p class="text-muted mb-0">
+                <i class="bi bi-info-circle"></i> 
+                Map visualization would show the access point location and coverage area.
+            </p>
+        </div>
+    `;
+    
+    modal.show();
+}
+
+function editAccessPoint(bssid) {
+    // In a real implementation, this would open an edit form
+    alert('Edit functionality for ' + bssid + ' would be implemented here.');
+}
+
+// Add search functionality
+document.addEventListener('DOMContentLoaded', function() {
+    const table = document.querySelector('table');
+    if (table) {
+        const searchInput = document.createElement('input');
+        searchInput.type = 'text';
+        searchInput.className = 'form-control mb-3';
+        searchInput.placeholder = 'Search access points...';
+        
+        table.parentNode.insertBefore(searchInput, table);
+        
+        searchInput.addEventListener('input', function() {
+            const searchTerm = this.value.toLowerCase();
+            const rows = table.querySelectorAll('tbody tr');
+            
+            rows.forEach(row => {
+                const text = row.textContent.toLowerCase();
+                row.style.display = text.includes(searchTerm) ? '' : 'none';
+            });
+        });
+    }
+});
+</script>
+{% endblock %}

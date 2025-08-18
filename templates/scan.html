@@ -1,0 +1,330 @@
+{% extends "base.html" %}
+
+{% block title %}Network Scan - Device Location Tracker{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-lg-10 mx-auto">
+        <div class="card shadow">
+            <div class="card-header">
+                <h4 class="mb-0">
+                    <i class="bi bi-search"></i> Network Scanner
+                </h4>
+            </div>
+            <div class="card-body">
+                <div class="row mb-4">
+                    <div class="col-md-8">
+                        <p class="mb-3">
+                            Use this tool to manually scan the network for devices and access points. 
+                            The scanner will detect devices on the network and update their status automatically.
+                        </p>
+                        
+                        <div class="d-flex gap-2">
+                            <button id="scanBtn" class="btn btn-primary btn-lg">
+                                <i class="bi bi-search"></i> Start Network Scan
+                            </button>
+                            <button id="stopBtn" class="btn btn-outline-secondary" disabled>
+                                <i class="bi bi-stop-circle"></i> Stop
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="col-md-4">
+                        <div class="card bg-light">
+                            <div class="card-body text-center">
+                                <h6>Scan Status</h6>
+                                <div id="scanStatus" class="badge bg-secondary">Ready</div>
+                                <div id="scanProgress" class="mt-2">
+                                    <div class="progress" style="display: none;">
+                                        <div class="progress-bar progress-bar-striped progress-bar-animated" 
+                                             role="progressbar" style="width: 0%"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Scan Results -->
+                <div id="scanResults" style="display: none;">
+                    <hr>
+                    <h5><i class="bi bi-list-check"></i> Scan Results</h5>
+                    <div id="resultsContent"></div>
+                </div>
+                
+                <!-- Console Output -->
+                <div id="scanConsole" style="display: none;">
+                    <hr>
+                    <h6><i class="bi bi-terminal"></i> Scan Log</h6>
+                    <div class="card">
+                        <div class="card-body bg-dark text-light" style="max-height: 300px; overflow-y: auto;">
+                            <pre id="consoleOutput" class="mb-0"></pre>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Scan Configuration -->
+        <div class="card shadow mt-4">
+            <div class="card-header">
+                <h6 class="mb-0">
+                    <i class="bi bi-gear"></i> Scan Configuration
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="scanDevices" checked>
+                            <label class="form-check-label" for="scanDevices">
+                                <strong>Scan for Network Devices</strong><br>
+                                <small class="text-muted">Detect devices using ARP table</small>
+                            </label>
+                        </div>
+                    </div>
+                    
+                    <div class="col-md-6">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="scanAccessPoints" checked>
+                            <label class="form-check-label" for="scanAccessPoints">
+                                <strong>Scan for Access Points</strong><br>
+                                <small class="text-muted">Detect WiFi networks and signal strength</small>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="row mt-3">
+                    <div class="col-md-6">
+                        <label for="scanInterval" class="form-label">Auto-scan Interval (seconds)</label>
+                        <select class="form-select" id="scanInterval">
+                            <option value="0">Manual Only</option>
+                            <option value="30">Every 30 seconds</option>
+                            <option value="60" selected>Every minute</option>
+                            <option value="300">Every 5 minutes</option>
+                            <option value="600">Every 10 minutes</option>
+                        </select>
+                    </div>
+                    
+                    <div class="col-md-6">
+                        <label class="form-label">Auto-scan Status</label>
+                        <div>
+                            <button id="autoScanToggle" class="btn btn-outline-info btn-sm">
+                                <i class="bi bi-play"></i> Start Auto-scan
+                            </button>
+                            <span id="autoScanStatus" class="ms-2 text-muted">Stopped</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Recent Scan History -->
+        <div class="card shadow mt-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h6 class="mb-0">
+                    <i class="bi bi-clock-history"></i> Recent Scan History
+                </h6>
+                <button class="btn btn-outline-secondary btn-sm" onclick="loadScanHistory()">
+                    <i class="bi bi-arrow-clockwise"></i> Refresh
+                </button>
+            </div>
+            <div class="card-body">
+                <div id="scanHistory">
+                    <div class="text-center text-muted">
+                        <i class="bi bi-hourglass"></i> Loading scan history...
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+let autoScanInterval = null;
+let isScanning = false;
+
+document.addEventListener('DOMContentLoaded', function() {
+    loadScanHistory();
+    
+    // Scan button event
+    document.getElementById('scanBtn').addEventListener('click', startScan);
+    document.getElementById('stopBtn').addEventListener('click', stopScan);
+    document.getElementById('autoScanToggle').addEventListener('click', toggleAutoScan);
+});
+
+function startScan() {
+    if (isScanning) return;
+    
+    isScanning = true;
+    updateScanStatus('Running', 'primary');
+    document.getElementById('scanBtn').disabled = true;
+    document.getElementById('stopBtn').disabled = false;
+    
+    // Show console
+    document.getElementById('scanConsole').style.display = 'block';
+    addToConsole('Starting network scan...');
+    
+    // Show progress
+    const progress = document.querySelector('.progress');
+    progress.style.display = 'block';
+    animateProgress();
+    
+    // Make API call
+    fetch('/api/scan', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            displayScanResults(data.results);
+            addToConsole('Scan completed successfully!');
+            updateScanStatus('Completed', 'success');
+        } else {
+            addToConsole('Scan failed: ' + (data.error || 'Unknown error'));
+            updateScanStatus('Failed', 'danger');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        addToConsole('Scan error: ' + error.message);
+        updateScanStatus('Error', 'danger');
+    })
+    .finally(() => {
+        isScanning = false;
+        document.getElementById('scanBtn').disabled = false;
+        document.getElementById('stopBtn').disabled = true;
+        progress.style.display = 'none';
+        loadScanHistory(); // Refresh history
+    });
+}
+
+function stopScan() {
+    // In a real implementation, you'd cancel the ongoing scan
+    addToConsole('Scan stop requested...');
+    updateScanStatus('Stopping', 'warning');
+}
+
+function updateScanStatus(text, type) {
+    const statusElement = document.getElementById('scanStatus');
+    statusElement.textContent = text;
+    statusElement.className = `badge bg-${type}`;
+}
+
+function addToConsole(message) {
+    const console = document.getElementById('consoleOutput');
+    const timestamp = new Date().toLocaleTimeString();
+    console.textContent += `[${timestamp}] ${message}\n`;
+    console.scrollTop = console.scrollHeight;
+}
+
+function animateProgress() {
+    const progressBar = document.querySelector('.progress-bar');
+    let width = 0;
+    const interval = setInterval(() => {
+        if (width >= 100 || !isScanning) {
+            clearInterval(interval);
+            progressBar.style.width = '100%';
+            return;
+        }
+        width += Math.random() * 20;
+        if (width > 100) width = 100;
+        progressBar.style.width = width + '%';
+    }, 500);
+}
+
+function displayScanResults(results) {
+    const resultsDiv = document.getElementById('scanResults');
+    const contentDiv = document.getElementById('resultsContent');
+    
+    contentDiv.innerHTML = `
+        <div class="row">
+            <div class="col-md-3">
+                <div class="card bg-primary text-white">
+                    <div class="card-body text-center">
+                        <h4>${results.devices_found}</h4>
+                        <small>Devices Found</small>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card bg-success text-white">
+                    <div class="card-body text-center">
+                        <h4>${results.devices_updated}</h4>
+                        <small>Devices Updated</small>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card bg-info text-white">
+                    <div class="card-body text-center">
+                        <h4>${results.access_points_found}</h4>
+                        <small>Access Points</small>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card bg-warning text-white">
+                    <div class="card-body text-center">
+                        <h4>${results.scan_records_added}</h4>
+                        <small>Scan Records</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="mt-3">
+            <small class="text-muted">Scan completed at: ${new Date(results.timestamp).toLocaleString()}</small>
+        </div>
+    `;
+    
+    resultsDiv.style.display = 'block';
+}
+
+function toggleAutoScan() {
+    const button = document.getElementById('autoScanToggle');
+    const status = document.getElementById('autoScanStatus');
+    const interval = parseInt(document.getElementById('scanInterval').value);
+    
+    if (autoScanInterval) {
+        // Stop auto-scan
+        clearInterval(autoScanInterval);
+        autoScanInterval = null;
+        button.innerHTML = '<i class="bi bi-play"></i> Start Auto-scan';
+        button.className = 'btn btn-outline-info btn-sm';
+        status.textContent = 'Stopped';
+    } else if (interval > 0) {
+        // Start auto-scan
+        autoScanInterval = setInterval(startScan, interval * 1000);
+        button.innerHTML = '<i class="bi bi-stop"></i> Stop Auto-scan';
+        button.className = 'btn btn-outline-danger btn-sm';
+        status.textContent = `Running (every ${interval}s)`;
+        
+        // Start first scan immediately
+        startScan();
+    } else {
+        alert('Please select an auto-scan interval');
+    }
+}
+
+function loadScanHistory() {
+    // This would load recent scan history from the API
+    // For now, we'll show a placeholder
+    const historyDiv = document.getElementById('scanHistory');
+    historyDiv.innerHTML = `
+        <div class="text-center text-muted">
+            <p>No recent scan history available.</p>
+            <button class="btn btn-primary btn-sm" onclick="startScan()">
+                <i class="bi bi-search"></i> Run Your First Scan
+            </button>
+        </div>
+    `;
+}
+</script>
+{% endblock %}

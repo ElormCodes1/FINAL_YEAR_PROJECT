@@ -1,0 +1,213 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Device Location Tracker{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h1 class="mb-4">
+            <i class="bi bi-speedometer2"></i> Dashboard
+            <small class="text-muted">Device Location Tracking System</small>
+        </h1>
+    </div>
+</div>
+
+<!-- Statistics Cards -->
+<div class="row mb-4">
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card border-left-primary shadow h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">
+                            Total Devices
+                        </div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800">{{ stats.total_devices }}</div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="bi bi-phone fa-2x text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card border-left-success shadow h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-success text-uppercase mb-1">
+                            Found Devices
+                        </div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800">{{ stats.found_devices }}</div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="bi bi-check-circle fa-2x text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card border-left-warning shadow h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">
+                            Searching
+                        </div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800">{{ stats.searching_devices }}</div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="bi bi-search fa-2x text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card border-left-danger shadow h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-danger text-uppercase mb-1">
+                            Lost/Offline
+                        </div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800">{{ stats.lost_devices }}</div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="bi bi-exclamation-triangle fa-2x text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <!-- Recent Activity -->
+    <div class="col-lg-8 mb-4">
+        <div class="card shadow">
+            <div class="card-header py-3 d-flex flex-row align-items-center justify-content-between">
+                <h6 class="m-0 font-weight-bold text-primary">Recent Activity</h6>
+                <a href="{{ url_for('scan_page') }}" class="btn btn-primary btn-sm">
+                    <i class="bi bi-search"></i> Scan Now
+                </a>
+            </div>
+            <div class="card-body">
+                {% if recent_activity %}
+                    <div class="table-responsive">
+                        <table class="table table-sm">
+                            <thead>
+                                <tr>
+                                    <th>Device</th>
+                                    <th>Access Point</th>
+                                    <th>Signal</th>
+                                    <th>Distance</th>
+                                    <th>Time</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for activity in recent_activity %}
+                                <tr>
+                                    <td>
+                                        <strong>{{ activity.device_name or 'Unknown' }}</strong><br>
+                                        <small class="text-muted">{{ activity.device_mac }}</small>
+                                    </td>
+                                    <td>
+                                        <strong>{{ activity.ssid or 'Unknown' }}</strong><br>
+                                        <small class="text-muted">{{ activity.location_description or 'No location' }}</small>
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-{{ 'success' if activity.rssi > -60 else 'warning' if activity.rssi > -80 else 'danger' }}">
+                                            {{ activity.rssi }} dBm
+                                        </span><br>
+                                        <small>{{ activity.signal_quality }}</small>
+                                    </td>
+                                    <td>
+                                        {% if activity.estimated_distance %}
+                                            {{ "%.1f"|format(activity.estimated_distance) }}m
+                                        {% else %}
+                                            -
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <small>{{ activity.timestamp }}</small>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <div class="text-center text-muted py-4">
+                        <i class="bi bi-inbox fa-3x mb-3"></i>
+                        <p>No recent activity. Run a scan to see device detections.</p>
+                        <a href="{{ url_for('scan_page') }}" class="btn btn-primary">
+                            <i class="bi bi-search"></i> Start Scanning
+                        </a>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="col-lg-4 mb-4">
+        <div class="card shadow">
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-primary">Quick Actions</h6>
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    <a href="{{ url_for('add_device') }}" class="btn btn-success">
+                        <i class="bi bi-plus-circle"></i> Add Device
+                    </a>
+                    <a href="{{ url_for('add_access_point') }}" class="btn btn-info">
+                        <i class="bi bi-wifi"></i> Add Access Point
+                    </a>
+                    <a href="{{ url_for('scan_page') }}" class="btn btn-primary">
+                        <i class="bi bi-search"></i> Manual Scan
+                    </a>
+                    <a href="{{ url_for('map_view') }}" class="btn btn-warning">
+                        <i class="bi bi-geo-alt"></i> View Map
+                    </a>
+                </div>
+                
+                <hr>
+                
+                <div class="small">
+                    <h6>System Statistics</h6>
+                    <ul class="list-unstyled mb-0">
+                        <li><strong>Access Points:</strong> {{ stats.total_access_points }}</li>
+                        <li><strong>Scans (24h):</strong> {{ stats.recent_scans }}</li>
+                        <li><strong>Last Update:</strong> <span id="current-time"></span></li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+// Update current time every second
+function updateTime() {
+    const now = new Date();
+    document.getElementById('current-time').textContent = now.toLocaleTimeString();
+}
+
+updateTime();
+setInterval(updateTime, 1000);
+
+// Auto-refresh every 30 seconds
+setTimeout(function() {
+    location.reload();
+}, 30000);
+</script>
+{% endblock %}

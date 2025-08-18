@@ -1,0 +1,549 @@
+{% extends "base.html" %}
+
+{% block title %}Device Map - Device Location Tracker{% endblock %}
+
+{% block extra_head %}
+<style>
+.map-container {
+    position: relative;
+    width: 100%;
+    height: 600px;
+    background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+    border: 2px solid #e3e6f0;
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.map-grid {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-image: 
+        linear-gradient(rgba(0,0,0,0.1) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,0,0,0.1) 1px, transparent 1px);
+    background-size: 50px 50px;
+    opacity: 0.3;
+}
+
+.device-marker {
+    position: absolute;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    border: 3px solid #fff;
+    box-shadow: 0 3px 6px rgba(0,0,0,0.3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    color: white;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    font-weight: bold;
+    z-index: 10;
+}
+
+.device-marker:hover {
+    transform: scale(1.3);
+    z-index: 20;
+}
+
+.device-marker.found {
+    background-color: #28a745;
+    animation: pulse-green 2s infinite;
+}
+
+.device-marker.searching {
+    background-color: #ffc107;
+    animation: pulse-yellow 2s infinite;
+}
+
+.device-marker.lost {
+    background-color: #dc3545;
+    animation: pulse-red 2s infinite;
+}
+
+.device-marker.offline {
+    background-color: #6c757d;
+}
+
+.ap-marker {
+    position: absolute;
+    width: 32px;
+    height: 32px;
+    background-color: #007bff;
+    border: 3px solid #fff;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    box-shadow: 0 4px 8px rgba(0,0,0,0.4);
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: bold;
+    z-index: 5;
+}
+
+.ap-marker:hover {
+    transform: scale(1.1);
+    background-color: #0056b3;
+}
+
+.signal-radius {
+    position: absolute;
+    border: 2px dashed rgba(0, 123, 255, 0.4);
+    border-radius: 50%;
+    background-color: rgba(0, 123, 255, 0.1);
+    pointer-events: none;
+    z-index: 1;
+}
+
+.device-tooltip {
+    position: absolute;
+    background-color: rgba(0, 0, 0, 0.8);
+    color: white;
+    padding: 8px 12px;
+    border-radius: 4px;
+    font-size: 12px;
+    pointer-events: none;
+    z-index: 30;
+    white-space: nowrap;
+    display: none;
+}
+
+@keyframes pulse-green {
+    0%, 100% { box-shadow: 0 3px 6px rgba(0,0,0,0.3), 0 0 0 0 rgba(40, 167, 69, 0.7); }
+    50% { box-shadow: 0 3px 6px rgba(0,0,0,0.3), 0 0 0 10px rgba(40, 167, 69, 0); }
+}
+
+@keyframes pulse-yellow {
+    0%, 100% { box-shadow: 0 3px 6px rgba(0,0,0,0.3), 0 0 0 0 rgba(255, 193, 7, 0.7); }
+    50% { box-shadow: 0 3px 6px rgba(0,0,0,0.3), 0 0 0 10px rgba(255, 193, 7, 0); }
+}
+
+@keyframes pulse-red {
+    0%, 100% { box-shadow: 0 3px 6px rgba(0,0,0,0.3), 0 0 0 0 rgba(220, 53, 69, 0.7); }
+    50% { box-shadow: 0 3px 6px rgba(0,0,0,0.3), 0 0 0 10px rgba(220, 53, 69, 0); }
+}
+
+.map-controls {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 100;
+}
+
+.map-legend {
+    position: absolute;
+    bottom: 10px;
+    left: 10px;
+    background-color: rgba(255, 255, 255, 0.9);
+    padding: 15px;
+    border-radius: 6px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+    z-index: 100;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1>
+                <i class="bi bi-geo-alt"></i> Device Location Map
+            </h1>
+            <div class="btn-group">
+                <button class="btn btn-outline-primary" onclick="refreshMap()">
+                    <i class="bi bi-arrow-clockwise"></i> Refresh
+                </button>
+                <button class="btn btn-outline-secondary" onclick="toggleSignalRadii()">
+                    <i class="bi bi-wifi"></i> Signal Range
+                </button>
+                <button class="btn btn-outline-info" onclick="centerMap()">
+                    <i class="bi bi-geo"></i> Center
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-lg-9">
+        <div class="card shadow">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h6 class="mb-0">Campus Map</h6>
+                <div class="map-scale">
+                    <label for="mapScale" class="form-label mb-0 me-2">Scale:</label>
+                    <select id="mapScale" class="form-select form-select-sm" style="width: auto;" onchange="updateMapScale()">
+                        <option value="1">1:1 (meters)</option>
+                        <option value="0.3048">1:1 (feet)</option>
+                        <option value="10" selected>1:10</option>
+                        <option value="100">1:100</option>
+                    </select>
+                </div>
+            </div>
+            <div class="card-body p-0">
+                <div class="map-container" id="deviceMap">
+                    <div class="map-grid"></div>
+                    
+                    <!-- Map Controls -->
+                    <div class="map-controls">
+                        <div class="btn-group-vertical btn-group-sm">
+                            <button class="btn btn-light" onclick="zoomIn()" title="Zoom In">
+                                <i class="bi bi-zoom-in"></i>
+                            </button>
+                            <button class="btn btn-light" onclick="zoomOut()" title="Zoom Out">
+                                <i class="bi bi-zoom-out"></i>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- Map Legend -->
+                    <div class="map-legend">
+                        <h6 class="mb-2">Legend</h6>
+                        <div class="d-flex flex-column gap-1">
+                            <div class="d-flex align-items-center">
+                                <div class="device-marker found me-2" style="position: relative; margin: 0;">📱</div>
+                                <small>Found Device</small>
+                            </div>
+                            <div class="d-flex align-items-center">
+                                <div class="device-marker searching me-2" style="position: relative; margin: 0;">🔍</div>
+                                <small>Searching</small>
+                            </div>
+                            <div class="d-flex align-items-center">
+                                <div class="device-marker lost me-2" style="position: relative; margin: 0;">❌</div>
+                                <small>Lost/Offline</small>
+                            </div>
+                            <div class="d-flex align-items-center">
+                                <div class="ap-marker me-2" style="position: relative; margin: 0;">📡</div>
+                                <small>Access Point</small>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Tooltip -->
+                    <div class="device-tooltip" id="deviceTooltip"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-lg-3">
+        <!-- Device List -->
+        <div class="card shadow mb-4">
+            <div class="card-header">
+                <h6 class="mb-0">
+                    <i class="bi bi-list"></i> Devices on Map
+                </h6>
+            </div>
+            <div class="card-body">
+                <div id="deviceList" class="list-group list-group-flush">
+                    {% for mac, device in device_locations.items() %}
+                    <div class="list-group-item list-group-item-action" 
+                         onclick="focusDevice('{{ mac }}')"
+                         data-mac="{{ mac }}">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <strong>{{ device.name }}</strong><br>
+                                <small class="text-muted">{{ mac }}</small>
+                            </div>
+                            <span class="badge bg-{{ 
+                                'success' if device.status == 'found' else 
+                                'warning' if device.status == 'searching' else 
+                                'danger' 
+                            }}">
+                                {{ device.status.title() }}
+                            </span>
+                        </div>
+                        {% if device.last_seen %}
+                        <small class="text-muted">
+                            Last seen: {{ device.last_seen }}
+                        </small>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+                
+                {% if not device_locations %}
+                <div class="text-center text-muted py-3">
+                    <i class="bi bi-geo-alt fa-2x mb-2"></i>
+                    <p class="mb-0">No devices with location data</p>
+                    <small>Add access points with coordinates to enable mapping</small>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        
+        <!-- Map Statistics -->
+        <div class="card shadow">
+            <div class="card-header">
+                <h6 class="mb-0">
+                    <i class="bi bi-bar-chart"></i> Map Statistics
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="row text-center">
+                    <div class="col-6">
+                        <h4 class="text-primary">{{ access_points|length }}</h4>
+                        <small>Access Points</small>
+                    </div>
+                    <div class="col-6">
+                        <h4 class="text-success">{{ device_locations|length }}</h4>
+                        <small>Located Devices</small>
+                    </div>
+                </div>
+                
+                <hr>
+                
+                <div class="small">
+                    <div class="d-flex justify-content-between mb-1">
+                        <span>Coverage Area:</span>
+                        <span id="coverageArea">-</span>
+                    </div>
+                    <div class="d-flex justify-content-between mb-1">
+                        <span>Map Scale:</span>
+                        <span id="currentScale">1:10</span>
+                    </div>
+                    <div class="d-flex justify-content-between">
+                        <span>Last Update:</span>
+                        <span id="lastUpdate">{{ moment().format('HH:mm:ss') if moment else 'Now' }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+// Map data
+const accessPoints = {{ access_points | tojsonfilter | safe }};
+const deviceLocations = {{ device_locations | tojsonfilter | safe }};
+
+// Map state
+let mapScale = 10;
+let showSignalRadii = false;
+let mapContainer;
+
+document.addEventListener('DOMContentLoaded', function() {
+    mapContainer = document.getElementById('deviceMap');
+    initializeMap();
+    calculateCoverage();
+});
+
+function initializeMap() {
+    // Clear existing markers
+    const existingMarkers = mapContainer.querySelectorAll('.device-marker, .ap-marker, .signal-radius');
+    existingMarkers.forEach(marker => marker.remove());
+    
+    // Add access points
+    accessPoints.forEach(ap => {
+        if (ap.location_x !== null && ap.location_y !== null) {
+            addAccessPointMarker(ap);
+        }
+    });
+    
+    // Add devices
+    Object.entries(deviceLocations).forEach(([mac, device]) => {
+        addDeviceMarker(mac, device);
+    });
+    
+    updateLastUpdate();
+}
+
+function addAccessPointMarker(ap) {
+    const marker = document.createElement('div');
+    marker.className = 'ap-marker';
+    marker.textContent = '📡';
+    marker.title = `${ap.ssid} (${ap.bssid})`;
+    
+    const x = (ap.location_x / mapScale);
+    const y = (ap.location_y / mapScale);
+    
+    marker.style.left = (x + 50) + 'px';
+    marker.style.top = (y + 50) + 'px';
+    
+    marker.addEventListener('click', () => showAccessPointInfo(ap));
+    marker.addEventListener('mouseenter', (e) => showTooltip(e, `${ap.ssid}<br>Location: (${ap.location_x}, ${ap.location_y})`));
+    marker.addEventListener('mouseleave', hideTooltip);
+    
+    mapContainer.appendChild(marker);
+    
+    // Add signal radius if enabled
+    if (showSignalRadii) {
+        addSignalRadius(x + 50, y + 50, 100); // Estimated 100m range
+    }
+}
+
+function addDeviceMarker(mac, device) {
+    const marker = document.createElement('div');
+    marker.className = `device-marker ${device.status}`;
+    marker.dataset.mac = mac;
+    
+    // Device icon based on status
+    const icons = {
+        'found': '📱',
+        'searching': '🔍',
+        'lost': '❌',
+        'offline': '💤'
+    };
+    marker.textContent = icons[device.status] || '📱';
+    
+    const x = (device.x / mapScale);
+    const y = (device.y / mapScale);
+    
+    marker.style.left = (x + 40) + 'px';
+    marker.style.top = (y + 40) + 'px';
+    
+    marker.addEventListener('click', () => showDeviceInfo(mac, device));
+    marker.addEventListener('mouseenter', (e) => showTooltip(e, `${device.name}<br>Status: ${device.status}<br>Location: (${device.x.toFixed(1)}, ${device.y.toFixed(1)})`));
+    marker.addEventListener('mouseleave', hideTooltip);
+    
+    mapContainer.appendChild(marker);
+}
+
+function addSignalRadius(centerX, centerY, radius) {
+    const radiusElement = document.createElement('div');
+    radiusElement.className = 'signal-radius';
+    
+    const scaledRadius = radius / mapScale;
+    radiusElement.style.left = (centerX - scaledRadius) + 'px';
+    radiusElement.style.top = (centerY - scaledRadius) + 'px';
+    radiusElement.style.width = (scaledRadius * 2) + 'px';
+    radiusElement.style.height = (scaledRadius * 2) + 'px';
+    
+    mapContainer.appendChild(radiusElement);
+}
+
+function showTooltip(event, content) {
+    const tooltip = document.getElementById('deviceTooltip');
+    tooltip.innerHTML = content;
+    tooltip.style.display = 'block';
+    tooltip.style.left = (event.pageX - mapContainer.offsetLeft + 10) + 'px';
+    tooltip.style.top = (event.pageY - mapContainer.offsetTop - 10) + 'px';
+}
+
+function hideTooltip() {
+    document.getElementById('deviceTooltip').style.display = 'none';
+}
+
+function showAccessPointInfo(ap) {
+    alert(`Access Point: ${ap.ssid}\nBSSID: ${ap.bssid}\nLocation: (${ap.location_x}, ${ap.location_y})\nChannel: ${ap.channel}`);
+}
+
+function showDeviceInfo(mac, device) {
+    const info = `Device: ${device.name}\nMAC: ${mac}\nStatus: ${device.status}\nLocation: (${device.x.toFixed(1)}, ${device.y.toFixed(1)})`;
+    if (device.last_seen) {
+        info += `\nLast Seen: ${device.last_seen}`;
+    }
+    alert(info);
+}
+
+function focusDevice(mac) {
+    const marker = document.querySelector(`[data-mac="${mac}"]`);
+    if (marker) {
+        marker.style.transform = 'scale(1.5)';
+        marker.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        
+        setTimeout(() => {
+            marker.style.transform = '';
+        }, 2000);
+    }
+}
+
+function refreshMap() {
+    location.reload();
+}
+
+function toggleSignalRadii() {
+    showSignalRadii = !showSignalRadii;
+    
+    const radii = mapContainer.querySelectorAll('.signal-radius');
+    if (showSignalRadii) {
+        // Add signal radii
+        accessPoints.forEach(ap => {
+            if (ap.location_x !== null && ap.location_y !== null) {
+                const x = (ap.location_x / mapScale);
+                const y = (ap.location_y / mapScale);
+                addSignalRadius(x + 50, y + 50, 100);
+            }
+        });
+    } else {
+        // Remove signal radii
+        radii.forEach(radius => radius.remove());
+    }
+}
+
+function centerMap() {
+    mapContainer.scrollTo({
+        left: mapContainer.scrollWidth / 2 - mapContainer.clientWidth / 2,
+        top: mapContainer.scrollHeight / 2 - mapContainer.clientHeight / 2,
+        behavior: 'smooth'
+    });
+}
+
+function updateMapScale() {
+    mapScale = parseFloat(document.getElementById('mapScale').value);
+    document.getElementById('currentScale').textContent = `1:${mapScale}`;
+    initializeMap();
+}
+
+function zoomIn() {
+    if (mapScale > 1) {
+        mapScale = Math.max(1, mapScale / 2);
+        document.getElementById('mapScale').value = mapScale;
+        updateMapScale();
+    }
+}
+
+function zoomOut() {
+    if (mapScale < 1000) {
+        mapScale = Math.min(1000, mapScale * 2);
+        document.getElementById('mapScale').value = mapScale;
+        updateMapScale();
+    }
+}
+
+function calculateCoverage() {
+    if (accessPoints.length === 0) {
+        document.getElementById('coverageArea').textContent = 'No APs';
+        return;
+    }
+    
+    let minX = Infinity, maxX = -Infinity;
+    let minY = Infinity, maxY = -Infinity;
+    
+    accessPoints.forEach(ap => {
+        if (ap.location_x !== null && ap.location_y !== null) {
+            minX = Math.min(minX, ap.location_x);
+            maxX = Math.max(maxX, ap.location_x);
+            minY = Math.min(minY, ap.location_y);
+            maxY = Math.max(maxY, ap.location_y);
+        }
+    });
+    
+    if (minX !== Infinity) {
+        const area = Math.abs((maxX - minX) * (maxY - minY));
+        document.getElementById('coverageArea').textContent = area.toLocaleString() + ' m²';
+    }
+}
+
+function updateLastUpdate() {
+    document.getElementById('lastUpdate').textContent = new Date().toLocaleTimeString();
+}
+
+// Auto-refresh every 30 seconds
+setInterval(() => {
+    if (!document.hidden) {
+        updateLastUpdate();
+        // In a real implementation, you'd fetch new data via AJAX
+    }
+}, 30000);
+</script>
+{% endblock %}

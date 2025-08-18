@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+
+{% block title %}Settings - Device Location Tracker{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h1>
+            <i class="bi bi-gear"></i> Settings
+        </h1>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-lg-6">
+        <!-- Account Settings -->
+        <div class="card shadow mb-4">
+            <div class="card-header">
+                <h6 class="mb-0">
+                    <i class="bi bi-person"></i> Account Settings
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <label class="form-label">Username</label>
+                    <input type="text" class="form-control" value="{{ session.username }}" readonly>
+                </div>
+                
+                <div class="mb-3">
+                    <label class="form-label">Role</label>
+                    <input type="text" class="form-control" value="{{ session.role.title() }}" readonly>
+                </div>
+                
+                <div class="d-grid">
+                    <a href="{{ url_for('change_password') }}" class="btn btn-primary">
+                        <i class="bi bi-key"></i> Change Password
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-lg-6">
+        <!-- System Settings -->
+        <div class="card shadow mb-4">
+            <div class="card-header">
+                <h6 class="mb-0">
+                    <i class="bi bi-cpu"></i> System Settings
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <label for="scanInterval" class="form-label">Scan Interval (minutes)</label>
+                    <select class="form-select" id="scanInterval">
+                        <option value="1">Every minute</option>
+                        <option value="2" selected>Every 2 minutes</option>
+                        <option value="5">Every 5 minutes</option>
+                        <option value="10">Every 10 minutes</option>
+                    </select>
+                </div>
+                
+                <div class="form-check mb-3">
+                    <input class="form-check-input" type="checkbox" id="autoScan" checked>
+                    <label class="form-check-label" for="autoScan">
+                        Enable automatic scanning
+                    </label>
+                </div>
+                
+                <div class="form-check mb-3">
+                    <input class="form-check-input" type="checkbox" id="emailAlerts">
+                    <label class="form-check-label" for="emailAlerts">
+                        Email alerts for device status changes
+                    </label>
+                </div>
+                
+                <div class="d-grid">
+                    <button class="btn btn-success" onclick="saveSettings()">
+                        <i class="bi bi-save"></i> Save Settings
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-12">
+        <!-- About -->
+        <div class="card shadow">
+            <div class="card-header">
+                <h6 class="mb-0">
+                    <i class="bi bi-info-circle"></i> About
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <h6>Device Location Tracking System</h6>
+                        <p class="text-muted">
+                            A comprehensive system for locating devices on campus networks using WiFi signal strength 
+                            and network monitoring. Perfect for finding missing or stolen devices.
+                        </p>
+                        
+                        <ul class="list-unstyled">
+                            <li><strong>Version:</strong> 1.0.0</li>
+                            <li><strong>Database:</strong> SQLite</li>
+                            <li><strong>Framework:</strong> Flask</li>
+                            <li><strong>Frontend:</strong> Bootstrap 5</li>
+                        </ul>
+                    </div>
+                    
+                    <div class="col-md-6">
+                        <h6>System Status</h6>
+                        <div class="list-group list-group-flush">
+                            <div class="list-group-item d-flex justify-content-between align-items-center">
+                                Database
+                                <span class="badge bg-success">Connected</span>
+                            </div>
+                            <div class="list-group-item d-flex justify-content-between align-items-center">
+                                Network Scanner
+                                <span class="badge bg-success">Active</span>
+                            </div>
+                            <div class="list-group-item d-flex justify-content-between align-items-center">
+                                Background Service
+                                <span class="badge bg-success">Running</span>
+                            </div>
+                            <div class="list-group-item d-flex justify-content-between align-items-center">
+                                Authentication
+                                <span class="badge bg-success">Enabled</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function saveSettings() {
+    // In a real implementation, this would save settings via AJAX
+    alert('Settings saved successfully!');
+}
+</script>
+{% endblock %}

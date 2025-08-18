@@ -1,0 +1,221 @@
+{% extends "base.html" %}
+
+{% block title %}Add Device - Device Location Tracker{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-lg-8 mx-auto">
+        <div class="card shadow">
+            <div class="card-header">
+                <h4 class="mb-0">
+                    <i class="bi bi-plus-circle"></i> Add New Device
+                </h4>
+            </div>
+            <div class="card-body">
+                <form method="POST" id="addDeviceForm">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="mac_address" class="form-label">
+                                    MAC Address <span class="text-danger">*</span>
+                                </label>
+                                <input type="text" 
+                                       class="form-control" 
+                                       id="mac_address" 
+                                       name="mac_address" 
+                                       placeholder="aa:bb:cc:dd:ee:ff" 
+                                       pattern="^([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})$"
+                                       required>
+                                <div class="form-text">
+                                    Format: aa:bb:cc:dd:ee:ff or aa-bb-cc-dd-ee-ff
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="name" class="form-label">
+                                    Device Name <span class="text-danger">*</span>
+                                </label>
+                                <input type="text" 
+                                       class="form-control" 
+                                       id="name" 
+                                       name="name" 
+                                       placeholder="e.g., John's Laptop" 
+                                       required>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="owner" class="form-label">Owner</label>
+                                <input type="text" 
+                                       class="form-control" 
+                                       id="owner" 
+                                       name="owner" 
+                                       placeholder="e.g., John Doe">
+                            </div>
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="device_type" class="form-label">Device Type</label>
+                                <select class="form-select" id="device_type" onchange="updateDescription()">
+                                    <option value="">Select device type...</option>
+                                    <option value="laptop">Laptop</option>
+                                    <option value="desktop">Desktop Computer</option>
+                                    <option value="phone">Smartphone</option>
+                                    <option value="tablet">Tablet</option>
+                                    <option value="printer">Printer</option>
+                                    <option value="iot">IoT Device</option>
+                                    <option value="other">Other</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="description" class="form-label">Description</label>
+                        <textarea class="form-control" 
+                                  id="description" 
+                                  name="description" 
+                                  rows="3" 
+                                  placeholder="Additional details about the device (model, color, location, etc.)"></textarea>
+                    </div>
+                    
+                    <hr>
+                    
+                    <div class="alert alert-info">
+                        <h6><i class="bi bi-info-circle"></i> How Device Tracking Works</h6>
+                        <ul class="mb-0">
+                            <li>Devices are initially marked as <strong>"Searching"</strong></li>
+                            <li>When found on the network, status changes to <strong>"Found"</strong></li>
+                            <li>If a device goes offline, it's marked as <strong>"Lost"</strong></li>
+                            <li>Use the MAC address to uniquely identify each device</li>
+                        </ul>
+                    </div>
+                    
+                    <div class="d-flex justify-content-between">
+                        <a href="{{ url_for('devices') }}" class="btn btn-secondary">
+                            <i class="bi bi-arrow-left"></i> Back to Devices
+                        </a>
+                        <button type="submit" class="btn btn-success">
+                            <i class="bi bi-plus-circle"></i> Add Device
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        
+        <!-- Quick MAC Address Helper -->
+        <div class="card shadow mt-4">
+            <div class="card-header">
+                <h6 class="mb-0">
+                    <i class="bi bi-question-circle"></i> Finding MAC Addresses
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <h6>Windows:</h6>
+                        <ul class="small">
+                            <li>Open Command Prompt</li>
+                            <li>Run: <code>ipconfig /all</code></li>
+                            <li>Look for "Physical Address"</li>
+                        </ul>
+                    </div>
+                    <div class="col-md-6">
+                        <h6>macOS/Linux:</h6>
+                        <ul class="small">
+                            <li>Open Terminal</li>
+                            <li>Run: <code>ifconfig</code> or <code>ip link show</code></li>
+                            <li>Look for "ether" or "link/ether"</li>
+                        </ul>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-6">
+                        <h6>Android:</h6>
+                        <ul class="small">
+                            <li>Settings → About Phone → Status</li>
+                            <li>Look for "Wi-Fi MAC address"</li>
+                        </ul>
+                    </div>
+                    <div class="col-md-6">
+                        <h6>iOS:</h6>
+                        <ul class="small">
+                            <li>Settings → General → About</li>
+                            <li>Look for "Wi-Fi Address"</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function updateDescription() {
+    const deviceType = document.getElementById('device_type').value;
+    const name = document.getElementById('name').value;
+    const description = document.getElementById('description');
+    
+    if (deviceType && name) {
+        const suggestions = {
+            'laptop': `${name} - Laptop computer`,
+            'desktop': `${name} - Desktop computer`,
+            'phone': `${name} - Smartphone device`,
+            'tablet': `${name} - Tablet device`,
+            'printer': `${name} - Network printer`,
+            'iot': `${name} - IoT/Smart device`,
+            'other': `${name} - Other device`
+        };
+        
+        if (!description.value.trim()) {
+            description.value = suggestions[deviceType] || '';
+        }
+    }
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    // MAC address formatting
+    const macInput = document.getElementById('mac_address');
+    macInput.addEventListener('input', function() {
+        let value = this.value.replace(/[^a-fA-F0-9]/g, '');
+        if (value.length > 12) {
+            value = value.substring(0, 12);
+        }
+        
+        // Format as aa:bb:cc:dd:ee:ff
+        let formatted = '';
+        for (let i = 0; i < value.length; i += 2) {
+            if (i > 0) formatted += ':';
+            formatted += value.substring(i, i + 2);
+        }
+        
+        this.value = formatted.toLowerCase();
+    });
+    
+    // Auto-update description when name or device type changes
+    document.getElementById('name').addEventListener('input', updateDescription);
+    
+    // Form validation
+    document.getElementById('addDeviceForm').addEventListener('submit', function(e) {
+        const macAddress = document.getElementById('mac_address').value;
+        const macPattern = /^([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})$/;
+        
+        if (!macPattern.test(macAddress)) {
+            e.preventDefault();
+            alert('Please enter a valid MAC address in the format aa:bb:cc:dd:ee:ff');
+            document.getElementById('mac_address').focus();
+            return false;
+        }
+    });
+});
+</script>
+{% endblock %}
